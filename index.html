@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stained Glass Window Designer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .window-container {
+            background: #e5e7eb;
+            background-image: radial-gradient(#d1d5db 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .glass-tile {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .glass-tile:hover {
+            filter: brightness(1.1);
+            transform: scale(1.01);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-900">
+
+    <div class="max-w-6xl mx-auto p-4 md:p-8">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-slate-800">Stained Glass Math Project</h1>
+            <p class="text-slate-600">Model the window dimensions and calculate tile sizes</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Controls Panel -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 h-fit">
+                <h2 class="text-xl font-semibold mb-6 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M9 20V10M15 20V14M3 20h18M3 4h18M3 4v16M21 4v16"/></svg>
+                    Parameters
+                </h2>
+
+                <div class="space-y-6">
+                    <!-- Window Size -->
+                    <div class="space-y-3">
+                        <label class="block text-sm font-medium text-slate-700">Window Width ($W$): <span id="val-W" class="font-bold text-blue-600">30</span>"</label>
+                        <input type="range" id="input-W" min="10" max="100" value="30" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="block text-sm font-medium text-slate-700">Window Height ($H$): <span id="val-H" class="font-bold text-blue-600">40</span>"</label>
+                        <input type="range" id="input-H" min="10" max="100" value="40" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                    </div>
+
+                    <div class="border-t pt-4"></div>
+
+                    <!-- Border Size -->
+                    <div class="space-y-3">
+                        <label class="block text-sm font-medium text-slate-700">Border Width ($b$): <span id="val-b" class="font-bold text-blue-600">1</span>"</label>
+                        <input type="range" id="input-b" min="0.1" max="3" step="0.1" value="1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                    </div>
+
+                    <div class="border-t pt-4"></div>
+
+                    <!-- Tile Count -->
+                    <div class="space-y-3">
+                        <label class="block text-sm font-medium text-slate-700">Tiles Across ($n_w$): <span id="val-nw" class="font-bold text-blue-600">3</span></label>
+                        <input type="range" id="input-nw" min="1" max="15" value="3" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="block text-sm font-medium text-slate-700">Tiles Down ($n_h$): <span id="val-nh" class="font-bold text-blue-600">4</span></label>
+                        <input type="range" id="input-nh" min="1" max="15" value="4" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                    </div>
+                </div>
+
+                <!-- Math Outputs -->
+                <div class="mt-8 p-4 bg-blue-50 rounded-xl border border-blue-100">
+                    <h3 class="text-sm font-bold text-blue-800 uppercase tracking-wider mb-3">Calculated Dimensions</h3>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-slate-600">Glass Tile Width ($w$):</span>
+                            <span id="calc-w" class="font-mono font-bold">0.00"</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-600">Glass Tile Height ($h$):</span>
+                            <span id="calc-h" class="font-mono font-bold">0.00"</span>
+                        </div>
+                        <div id="error-msg" class="hidden mt-2 p-2 bg-red-100 text-red-700 text-xs rounded border border-red-200">
+                            Impossible! Borders are wider than the window.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualizer Panel -->
+            <div class="lg:col-span-2 flex flex-col items-center">
+                <div id="visualizer-area" class="window-container w-full aspect-square rounded-2xl flex items-center justify-center p-8 overflow-hidden relative border border-slate-300 shadow-inner">
+                    <!-- The SVG Window will go here -->
+                </div>
+                
+                <div class="mt-4 flex gap-4 text-xs text-slate-500 italic">
+                    <p>● Shared Border Model: $W = n_w w + (n_w + 1)b$</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const inputs = {
+            W: document.getElementById('input-W'),
+            H: document.getElementById('input-H'),
+            b: document.getElementById('input-b'),
+            nw: document.getElementById('input-nw'),
+            nh: document.getElementById('input-nh')
+        };
+
+        const displays = {
+            W: document.getElementById('val-W'),
+            H: document.getElementById('val-H'),
+            b: document.getElementById('val-b'),
+            nw: document.getElementById('val-nw'),
+            nh: document.getElementById('val-nh'),
+            w: document.getElementById('calc-w'),
+            h: document.getElementById('calc-h')
+        };
+
+        const visualizerArea = document.getElementById('visualizer-area');
+        const errorMsg = document.getElementById('error-msg');
+
+        function update() {
+            const W = parseFloat(inputs.W.value);
+            const H = parseFloat(inputs.H.value);
+            const b = parseFloat(inputs.b.value);
+            const nw = parseInt(inputs.nw.value);
+            const nh = parseInt(inputs.nh.value);
+
+            // Update display numbers
+            displays.W.innerText = W;
+            displays.H.innerText = H;
+            displays.b.innerText = b;
+            displays.nw.innerText = nw;
+            displays.nh.innerText = nh;
+
+            // Calculations
+            // W = nw * w + (nw + 1) * b => w = (W - (nw + 1) * b) / nw
+            const w = (W - (nw + 1) * b) / nw;
+            const h = (H - (nh + 1) * b) / nh;
+
+            if (w <= 0 || h <= 0) {
+                displays.w.innerText = "Error";
+                displays.h.innerText = "Error";
+                displays.w.classList.add('text-red-600');
+                displays.h.classList.add('text-red-600');
+                errorMsg.classList.remove('hidden');
+                drawEmpty();
+            } else {
+                displays.w.innerText = w.toFixed(2) + '"';
+                displays.h.innerText = h.toFixed(2) + '"';
+                displays.w.classList.remove('text-red-600');
+                displays.h.classList.remove('text-red-600');
+                errorMsg.classList.add('hidden');
+                drawWindow(W, H, b, nw, nh, w, h);
+            }
+        }
+
+        function drawEmpty() {
+            visualizerArea.innerHTML = `<div class="text-slate-400 text-center font-medium">Borders exceed window dimensions.<br>Decrease tile count or border width.</div>`;
+        }
+
+        function drawWindow(W, H, b, nw, nh, w, h) {
+            // Determine scale to fit in container
+            const padding = 40;
+            const containerSize = visualizerArea.clientWidth - padding;
+            const maxDim = Math.max(W, H);
+            const scale = containerSize / maxDim;
+
+            const svgW = W * scale;
+            const svgH = H * scale;
+
+            let tilesHtml = '';
+            
+            // Random colors for variety
+            const colors = [
+                '#3b82f6', '#60a5fa', '#10b981', '#34d399', '#f59e0b', 
+                '#fbbf24', '#ef4444', '#f87171', '#8b5cf6', '#a78bfa',
+                '#ec4899', '#f472b6', '#06b6d4'
+            ];
+
+            // Draw Tiles
+            for (let row = 0; row < nh; row++) {
+                for (let col = 0; col < nw; col++) {
+                    const x = (col * (w + b) + b) * scale;
+                    const y = (row * (h + b) + b) * scale;
+                    const color = colors[(row + col) % colors.length];
+                    
+                    tilesHtml += `
+                        <rect 
+                            x="${x}" y="${y}" 
+                            width="${w * scale}" height="${h * scale}" 
+                            fill="${color}" 
+                            fill-opacity="0.7"
+                            stroke="rgba(0,0,0,0.1)"
+                            class="glass-tile"
+                        />
+                    `;
+                }
+            }
+
+            // Draw Borders (Optional visual layer but we define the gaps by the rectangles)
+            // Instead of drawing every line, we draw a black frame with 'cutouts' or just a background.
+            // Let's use the background for the frame color.
+
+            const svg = `
+                <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" xmlns="http://www.w3.org/2000/svg">
+                    <!-- The Frame/Border (Background) -->
+                    <rect width="${svgW}" height="${svgH}" fill="#1e293b" rx="4" />
+                    <!-- The Tiles -->
+                    ${tilesHtml}
+                </svg>
+            `;
+
+            visualizerArea.innerHTML = svg;
+        }
+
+        // Event listeners
+        Object.values(inputs).forEach(input => {
+            input.addEventListener('input', update);
+        });
+
+        // Initialize on load
+        window.onload = update;
+        window.addEventListener('resize', update);
+    </script>
+</body>
+</html>
